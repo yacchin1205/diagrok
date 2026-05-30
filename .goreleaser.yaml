@@ -1,0 +1,36 @@
+version: 2
+
+project_name: diagrok
+
+before:
+  hooks:
+    - go test ./...
+
+builds:
+  - id: diagrok
+    main: ./cmd/diagrok
+    binary: diagrok
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - darwin
+      - linux
+      - windows
+    goarch:
+      - amd64
+      - arm64
+
+archives:
+  - id: binaries
+    ids:
+      - diagrok
+    formats:
+      - binary
+    name_template: >-
+      {{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}{{ with .Arm }}v{{ . }}{{ end }}
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  use: git

@@ -3,3 +3,5 @@
 __pycache__/
 *.pt
 mobileclip_blt.ts
+/diagrok
+/dist/
