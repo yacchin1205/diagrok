@@ -143,7 +143,7 @@ func (d Drawing) Validate() error {
 
 func validateShape(command Command) error {
 	switch command.Shape {
-	case "rect", "can", "ellipse", "triangle", "person":
+	case "rect", "roundRect", "can", "ellipse", "triangle", "person":
 	default:
 		return fmt.Errorf("unsupported shape %q", command.Shape)
 	}

@@ -10,6 +10,7 @@ func TestDrawingValidateAcceptsDrawing(t *testing.T) {
 				Commands: []Command{
 					{Op: "shape", Shape: "rect", ID: "a", Text: "A", X: 0.1, Y: 0.2, W: 0.2, H: 0.1},
 					{Op: "shape", Shape: "can", ID: "b", Text: "B", X: 0.5, Y: 0.2, W: 0.2, H: 0.1},
+					{Op: "shape", Shape: "roundRect", ID: "c", Text: "C", X: 0.2, Y: 0.5, W: 0.2, H: 0.1},
 					{Op: "connector", From: "a", To: "b", Label: "next"},
 					{Op: "group", ID: "group", Text: "Group", X: 0.05, Y: 0.1, W: 0.8, H: 0.3, Children: []string{"a", "b"}},
 				},

@@ -184,7 +184,7 @@ func drawingFormat() map[string]any {
 			"op":         map[string]any{"type": "string", "enum": []string{"shape", "text", "connector", "group"}},
 			"id":         map[string]any{"type": "string"},
 			"text":       map[string]any{"type": "string"},
-			"shape":      map[string]any{"type": "string", "enum": []string{"", "rect", "can", "ellipse", "triangle", "person"}},
+			"shape":      map[string]any{"type": "string", "enum": []string{"", "rect", "roundRect", "can", "ellipse", "triangle", "person"}},
 			"x":          map[string]any{"type": "number"},
 			"y":          map[string]any{"type": "number"},
 			"w":          map[string]any{"type": "number"},
