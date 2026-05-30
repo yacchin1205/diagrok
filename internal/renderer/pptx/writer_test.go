@@ -13,7 +13,7 @@ func TestWriteCreatesPPTXPackage(t *testing.T) {
 				Title: "Lifecycle",
 				Commands: []Command{
 					{Op: "shape", Shape: "rect", ID: "a", Text: "A", X: 0.1, Y: 0.2, W: 0.2, H: 0.1},
-					{Op: "shape", Shape: "can", ID: "b", Text: "B", X: 0.5, Y: 0.2, W: 0.2, H: 0.1},
+					{Op: "shape", Shape: "can", ID: "b", Text: "B", X: 0.5, Y: 0.2, W: 0.2, H: 0.1, Fill: "#1E88E5", Line: "#0F172A", TextColor: "#FFFFFF"},
 					{Op: "shape", Shape: "person", ID: "c", Text: "C", X: 0.3, Y: 0.45, W: 0.12, H: 0.22},
 					{Op: "connector", From: "a", To: "b", Label: "next"},
 				},
@@ -44,5 +44,18 @@ func TestWriteCreatesPPTXPackage(t *testing.T) {
 		if !files[expected] {
 			t.Fatalf("missing %s", expected)
 		}
+	}
+
+	slideFile, err := reader.Open("ppt/slides/slide1.xml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer slideFile.Close()
+	slideData := new(bytes.Buffer)
+	if _, err := slideData.ReadFrom(slideFile); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(slideData.Bytes(), []byte(`val="1E88E5"`)) {
+		t.Fatalf("slide XML does not contain fill color:\n%s", slideData.String())
 	}
 }

@@ -130,7 +130,8 @@ The machine-readable part of the interpretation is designed as a small language 
       },
       "appearance": {
         "bounds": { "x": 0.35, "y": 0.3, "w": 0.6, "h": 0.3 },
-        "shape": "box"
+        "shape": "box",
+        "color": "light blue"
       }
     },
     {
@@ -193,7 +194,8 @@ The machine-readable part of the interpretation is designed as a small language 
         "kind": "dependency"
       },
       "appearance": {
-        "line": "dashed"
+        "line": "dashed",
+        "color": "gray"
       }
     }
   ],
@@ -203,7 +205,7 @@ The machine-readable part of the interpretation is designed as a small language 
 }
 ```
 
-`appearance` is a hint attached to an element or relation, not the primary meaning of the interpretation. It records how something appears in the source image, such as approximate bounds, shape, line style, or arrow form, so downstream tools can inspect, compare, or render the recovered structure without treating pixels as the main object of interpretation.
+`appearance` is a hint attached to an element or relation, not the primary meaning of the interpretation. It records how something appears in the source image, such as approximate bounds, shape, line style, arrow form, or color, so downstream tools can inspect, compare, or render the recovered structure without treating pixels as the main object of interpretation. Colors may be literal color codes or human descriptions such as `light blue`, `pale green`, or `明るい青`.
 
 `semantics` contains interpreted meaning that goes beyond the basic relation syntax. For example, a node may be interpreted as an actor or datastore, a structure as containment, and a flow as a dependency. Keeping semantics separate from fields like `from`, `to`, and `via` makes the format easier to compare while still allowing domain-specific interpretation.
 

@@ -188,7 +188,7 @@ func interpretationFormat() map[string]any {
 	appearanceSchema := map[string]any{
 		"type":                 "object",
 		"additionalProperties": false,
-		"required":             []string{"bounds", "shape", "line", "arrow", "orientation", "confidence"},
+		"required":             []string{"bounds", "shape", "line", "arrow", "orientation", "color", "confidence"},
 		"properties": map[string]any{
 			"bounds": map[string]any{
 				"type":                 []string{"object", "null"},
@@ -205,6 +205,7 @@ func interpretationFormat() map[string]any {
 			"line":        map[string]any{"type": []string{"string", "null"}},
 			"arrow":       map[string]any{"type": []string{"string", "null"}},
 			"orientation": map[string]any{"type": []string{"string", "null"}},
+			"color":       map[string]any{"type": []string{"string", "null"}},
 			"confidence":  map[string]any{"type": []string{"number", "null"}},
 		},
 	}

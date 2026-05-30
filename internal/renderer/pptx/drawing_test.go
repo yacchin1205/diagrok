@@ -56,3 +56,20 @@ func TestDrawingValidateRejectsUnsupportedShape(t *testing.T) {
 		t.Fatal("expected validation error")
 	}
 }
+
+func TestDrawingValidateRejectsNaturalLanguageColor(t *testing.T) {
+	value := Drawing{
+		Slides: []Slide{
+			{
+				Title: "Lifecycle",
+				Commands: []Command{
+					{Op: "shape", Shape: "rect", ID: "a", Text: "A", X: 0.1, Y: 0.2, W: 0.2, H: 0.1, Fill: "light blue"},
+				},
+			},
+		},
+	}
+
+	if err := value.Validate(); err == nil {
+		t.Fatal("expected validation error")
+	}
+}

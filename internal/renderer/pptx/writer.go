@@ -69,7 +69,7 @@ func slideXML(slide Slide) string {
 		if command.Op == "group" {
 			boxes[command.ID] = command
 			x, y, w, h := bounds(command)
-			builder.WriteString(shape(nextID, command.ID, command.Text, x, y, w, h, "rect", "EEF2FF", "CBD5E1", "475569", 950))
+			builder.WriteString(shape(nextID, command.ID, command.Text, x, y, w, h, "rect", colorOr(command.Fill, "EEF2FF"), colorOr(command.Line, "CBD5E1"), colorOr(command.TextColor, "475569"), 950))
 			nextID++
 		}
 	}
@@ -83,6 +83,9 @@ func slideXML(slide Slide) string {
 				fill = "FFFFFF"
 				line = "FFFFFF"
 			}
+			fill = colorOr(command.Fill, fill)
+			line = colorOr(command.Line, line)
+			textColor := colorOr(command.TextColor, "111827")
 			geometry := "rect"
 			if command.Op == "shape" {
 				geometry = command.Shape
@@ -91,7 +94,7 @@ func slideXML(slide Slide) string {
 				builder.WriteString(person(nextID, command))
 				nextID += 3
 			} else {
-				builder.WriteString(shape(nextID, command.ID, command.Text, x, y, w, h, geometry, fill, line, "111827", 1500))
+				builder.WriteString(shape(nextID, command.ID, command.Text, x, y, w, h, geometry, fill, line, textColor, 1500))
 				nextID++
 			}
 		}
@@ -130,10 +133,13 @@ func person(id uint32, command Command) string {
 	bodyX := x + (w-bodyW)/2
 	labelH := h / 4
 	labelY := y + h - labelH
+	fill := colorOr(command.Fill, "F8FAFC")
+	line := colorOr(command.Line, "334155")
+	textColor := colorOr(command.TextColor, "111827")
 	var builder strings.Builder
-	builder.WriteString(shape(id, command.ID+"_head", "", headX, headY, headSize, headSize, "ellipse", "F8FAFC", "334155", "111827", 1000))
-	builder.WriteString(shape(id+1, command.ID+"_body", "", bodyX, bodyY, bodyW, max(bodyH-labelH/2, 1), "triangle", "F8FAFC", "334155", "111827", 1000))
-	builder.WriteString(shape(id+2, command.ID, command.Text, x, labelY, w, labelH, "rect", "FFFFFF", "FFFFFF", "111827", 1000))
+	builder.WriteString(shape(id, command.ID+"_head", "", headX, headY, headSize, headSize, "ellipse", fill, line, textColor, 1000))
+	builder.WriteString(shape(id+1, command.ID+"_body", "", bodyX, bodyY, bodyW, max(bodyH-labelH/2, 1), "triangle", fill, line, textColor, 1000))
+	builder.WriteString(shape(id+2, command.ID, command.Text, x, labelY, w, labelH, "rect", "FFFFFF", "FFFFFF", textColor, 1000))
 	return builder.String()
 }
 
@@ -166,6 +172,13 @@ func bounds(command Command) (int, int, int, int) {
 func center(command Command) (int, int) {
 	x, y, w, h := bounds(command)
 	return x + w/2, y + h/2
+}
+
+func colorOr(value string, fallback string) string {
+	if value == "" {
+		return fallback
+	}
+	return strings.TrimPrefix(value, "#")
 }
 
 func esc(value string) string {

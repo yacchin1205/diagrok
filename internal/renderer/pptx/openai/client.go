@@ -173,26 +173,29 @@ const instructions = `You convert a diagrok interpretation into PowerPoint drawi
 
 Return only JSON matching the requested schema.
 Create readable slides from the given interpretation. Do not invent nodes or relations.
-Use normalized slide coordinates from 0 to 1.`
+Use normalized slide coordinates from 0 to 1. Colors in drawing commands must be #RRGGBB.`
 
 func drawingFormat() map[string]any {
 	command := map[string]any{
 		"type":                 "object",
 		"additionalProperties": false,
-		"required":             []string{"op", "id", "text", "shape", "x", "y", "w", "h", "from", "to", "label", "children"},
+		"required":             []string{"op", "id", "text", "shape", "x", "y", "w", "h", "fill", "line", "text_color", "from", "to", "label", "children"},
 		"properties": map[string]any{
-			"op":       map[string]any{"type": "string", "enum": []string{"shape", "text", "connector", "group"}},
-			"id":       map[string]any{"type": "string"},
-			"text":     map[string]any{"type": "string"},
-			"shape":    map[string]any{"type": "string", "enum": []string{"", "rect", "can", "ellipse", "triangle", "person"}},
-			"x":        map[string]any{"type": "number"},
-			"y":        map[string]any{"type": "number"},
-			"w":        map[string]any{"type": "number"},
-			"h":        map[string]any{"type": "number"},
-			"from":     map[string]any{"type": "string"},
-			"to":       map[string]any{"type": "string"},
-			"label":    map[string]any{"type": "string"},
-			"children": map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
+			"op":         map[string]any{"type": "string", "enum": []string{"shape", "text", "connector", "group"}},
+			"id":         map[string]any{"type": "string"},
+			"text":       map[string]any{"type": "string"},
+			"shape":      map[string]any{"type": "string", "enum": []string{"", "rect", "can", "ellipse", "triangle", "person"}},
+			"x":          map[string]any{"type": "number"},
+			"y":          map[string]any{"type": "number"},
+			"w":          map[string]any{"type": "number"},
+			"h":          map[string]any{"type": "number"},
+			"fill":       map[string]any{"type": "string"},
+			"line":       map[string]any{"type": "string"},
+			"text_color": map[string]any{"type": "string"},
+			"from":       map[string]any{"type": "string"},
+			"to":         map[string]any{"type": "string"},
+			"label":      map[string]any{"type": "string"},
+			"children":   map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
 		},
 	}
 

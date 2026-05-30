@@ -4,9 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 
 	"diagrok/internal/renderer"
 )
+
+var hexColorPattern = regexp.MustCompile(`^#[0-9A-Fa-f]{6}$`)
 
 type Renderer interface {
 	Render(ctx context.Context, input renderer.Input) (Drawing, error)
@@ -27,16 +30,19 @@ type Command struct {
 	ID    string `json:"id,omitempty"`
 	Text  string `json:"text,omitempty"`
 	Shape string `json:"shape,omitempty"`
+	Fill  string `json:"fill,omitempty"`
+	Line  string `json:"line,omitempty"`
 
 	X float64 `json:"x,omitempty"`
 	Y float64 `json:"y,omitempty"`
 	W float64 `json:"w,omitempty"`
 	H float64 `json:"h,omitempty"`
 
-	From     string   `json:"from,omitempty"`
-	To       string   `json:"to,omitempty"`
-	Label    string   `json:"label,omitempty"`
-	Children []string `json:"children,omitempty"`
+	From      string   `json:"from,omitempty"`
+	To        string   `json:"to,omitempty"`
+	Label     string   `json:"label,omitempty"`
+	Children  []string `json:"children,omitempty"`
+	TextColor string   `json:"text_color,omitempty"`
 }
 
 func (d Drawing) Validate() error {
@@ -67,6 +73,9 @@ func (d Drawing) Validate() error {
 				if err := validateShape(command); err != nil {
 					return fmt.Errorf("slide %d command %q: %w", slideIndex+1, command.ID, err)
 				}
+				if err := validateColors(command); err != nil {
+					return fmt.Errorf("slide %d command %q: %w", slideIndex+1, command.ID, err)
+				}
 				if _, ok := commandIDs[command.ID]; ok {
 					return fmt.Errorf("slide %d duplicate command id %q", slideIndex+1, command.ID)
 				}
@@ -79,6 +88,9 @@ func (d Drawing) Validate() error {
 					return fmt.Errorf("slide %d command %q text is required", slideIndex+1, command.ID)
 				}
 				if err := validateBounds(command); err != nil {
+					return fmt.Errorf("slide %d command %q: %w", slideIndex+1, command.ID, err)
+				}
+				if err := validateColors(command); err != nil {
 					return fmt.Errorf("slide %d command %q: %w", slideIndex+1, command.ID, err)
 				}
 				if _, ok := commandIDs[command.ID]; ok {
@@ -94,6 +106,9 @@ func (d Drawing) Validate() error {
 					return fmt.Errorf("slide %d command %d id is required", slideIndex+1, commandIndex+1)
 				}
 				if err := validateBounds(command); err != nil {
+					return fmt.Errorf("slide %d command %q: %w", slideIndex+1, command.ID, err)
+				}
+				if err := validateColors(command); err != nil {
 					return fmt.Errorf("slide %d command %q: %w", slideIndex+1, command.ID, err)
 				}
 				if _, ok := commandIDs[command.ID]; ok {
@@ -141,6 +156,19 @@ func validateBounds(command Command) error {
 	}
 	if command.X < 0 || command.Y < 0 || command.X+command.W > 1 || command.Y+command.H > 1 {
 		return errors.New("bounds must be normalized inside the slide")
+	}
+	return nil
+}
+
+func validateColors(command Command) error {
+	for name, color := range map[string]string{
+		"fill":       command.Fill,
+		"line":       command.Line,
+		"text_color": command.TextColor,
+	} {
+		if color != "" && !hexColorPattern.MatchString(color) {
+			return fmt.Errorf("%s must be #RRGGBB, got %q", name, color)
+		}
 	}
 	return nil
 }
