@@ -68,7 +68,7 @@ diagrok board.jpg --prompt @prompts/presentation.md -o interpretation.json
 The CLI is intentionally small:
 
 ```sh
-diagrok <image> --prompt <text|@file> [--yoloe:visual-nodes <text|@file>] [--yoloe:confidence <number>] [-o <json>]
+diagrok <image|interpretation.json> --prompt <text|@file> [--yoloe:visual-nodes <text|@file>] [--yoloe:confidence <number>] [-o <file>]
 ```
 
 `--prompt` accepts either inline text or `@file` syntax:
@@ -76,6 +76,13 @@ diagrok <image> --prompt <text|@file> [--yoloe:visual-nodes <text|@file>] [--yol
 ```sh
 diagrok board.jpg --prompt "Treat this as a system architecture diagram."
 diagrok board.jpg --prompt @prompt.md
+```
+
+When the input is an interpretation JSON, node detection and structured interpretation are treated as already complete. In that mode, the prompt is a renderer prompt and the output is text:
+
+```sh
+diagrok interpretation.json --prompt "Render this as a compact ASCII diagram for review."
+diagrok interpretation.json --prompt @render-ascii.md -o diagram.txt
 ```
 
 YOLOE runs when `yoloe.visual_nodes` is configured. `--yoloe:visual-nodes` overrides the configured terms for a single run, and accepts comma-separated or newline-separated terms:

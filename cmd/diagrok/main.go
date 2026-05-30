@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"diagrok/internal/config"
@@ -13,11 +15,13 @@ import (
 	"diagrok/internal/detector/yoloe"
 	"diagrok/internal/interpretation"
 	"diagrok/internal/interpreter"
-	"diagrok/internal/interpreter/openai"
+	interpreteropenai "diagrok/internal/interpreter/openai"
 	"diagrok/internal/prompt"
+	"diagrok/internal/renderer"
+	rendereropenai "diagrok/internal/renderer/openai"
 )
 
-const usage = "usage: diagrok <image> --prompt <text|@file> [" + yoloe.VisualNodesOption + " <text|@file>] [" + yoloe.ConfidenceOption + " <number>] [-o <json>]"
+const usage = "usage: diagrok <image|interpretation.json> --prompt <text|@file> [" + yoloe.VisualNodesOption + " <text|@file>] [" + yoloe.ConfidenceOption + " <number>] [-o <file>]"
 
 const maxInterpretationAttempts = 3
 
@@ -46,6 +50,29 @@ func run(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
+
+	value, isInterpretation, err := readInterpretationInput(options.input)
+	if err != nil {
+		return err
+	}
+	if isInterpretation {
+		if options.visualNodes != "" || options.yoloeConfidence != "" {
+			return fmt.Errorf("%s and %s are only valid for image input", yoloe.VisualNodesOption, yoloe.ConfidenceOption)
+		}
+		textRenderer := rendereropenai.NewClient(os.Getenv("OPENAI_API_KEY"), cfg.OpenAI)
+		text, err := textRenderer.RenderText(ctx, renderer.Input{
+			Interpretation: value,
+			Prompt:         userPrompt,
+		})
+		if err != nil {
+			return err
+		}
+		return writeOutput(options.output, func(writer io.Writer) error {
+			_, err := fmt.Fprintln(writer, text)
+			return err
+		})
+	}
+
 	visualNodeTerms, err := visualNodeTerms(cfg.YOLOE, options.visualNodes)
 	if err != nil {
 		return err
@@ -58,7 +85,7 @@ func run(ctx context.Context, args []string) error {
 		return fmt.Errorf("%s requires %s", yoloe.ConfidenceOption, yoloe.VisualNodesOption)
 	}
 
-	imagePath := options.image
+	imagePath := options.input
 	ocrDetector := ocr.New(cfg.OCR)
 	nodes, err := ocrDetector.Detect(ctx, imagePath)
 	if err != nil {
@@ -74,7 +101,7 @@ func run(ctx context.Context, args []string) error {
 		nodes = append(nodes, yoloeNodes...)
 	}
 
-	structuredInterpreter := openai.NewClient(os.Getenv("OPENAI_API_KEY"), cfg.OpenAI)
+	structuredInterpreter := interpreteropenai.NewClient(os.Getenv("OPENAI_API_KEY"), cfg.OpenAI)
 	interpretation, err := interpretWithValidation(ctx, structuredInterpreter, interpreter.Input{
 		ImagePath: imagePath,
 		Prompt:    userPrompt,
@@ -84,21 +111,11 @@ func run(ctx context.Context, args []string) error {
 		return err
 	}
 
-	if options.output == "" {
-		encoder := json.NewEncoder(os.Stdout)
+	return writeOutput(options.output, func(writer io.Writer) error {
+		encoder := json.NewEncoder(writer)
 		encoder.SetIndent("", "  ")
 		return encoder.Encode(interpretation)
-	}
-
-	file, err := os.Create(options.output)
-	if err != nil {
-		return err
-	}
-	defer file.Close()
-
-	encoder := json.NewEncoder(file)
-	encoder.SetIndent("", "  ")
-	return encoder.Encode(interpretation)
+	})
 }
 
 func interpretWithValidation(ctx context.Context, structuredInterpreter interpreter.StructuredInterpreter, input interpreter.Input, maxAttempts int) (interpretation.Interpretation, error) {
@@ -122,7 +139,7 @@ func interpretWithValidation(ctx context.Context, structuredInterpreter interpre
 }
 
 type options struct {
-	image           string
+	input           string
 	prompt          string
 	visualNodes     string
 	yoloeConfidence string
@@ -187,16 +204,66 @@ func parseArgs(args []string) (options, error) {
 		case strings.HasPrefix(arg, "-"):
 			return options{}, fmt.Errorf("unknown option %q", arg)
 		default:
-			if result.image != "" {
+			if result.input != "" {
 				return options{}, errors.New(usage)
 			}
-			result.image = arg
+			result.input = arg
 		}
 	}
-	if result.image == "" {
+	if result.input == "" {
 		return options{}, errors.New(usage)
 	}
 	return result, nil
+}
+
+func readInterpretationInput(path string) (interpretation.Interpretation, bool, error) {
+	if filepath.Ext(path) != ".json" && !startsWithJSONObject(path) {
+		return interpretation.Interpretation{}, false, nil
+	}
+
+	file, err := os.Open(path)
+	if err != nil {
+		return interpretation.Interpretation{}, true, err
+	}
+	defer file.Close()
+
+	var value interpretation.Interpretation
+	if err := json.NewDecoder(file).Decode(&value); err != nil {
+		return interpretation.Interpretation{}, true, err
+	}
+	value.Normalize()
+	if err := value.Validate(); err != nil {
+		return interpretation.Interpretation{}, true, err
+	}
+	return value, true, nil
+}
+
+func startsWithJSONObject(path string) bool {
+	file, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer file.Close()
+
+	buffer := make([]byte, 512)
+	n, err := file.Read(buffer)
+	if err != nil && err != io.EOF {
+		return false
+	}
+	return strings.HasPrefix(strings.TrimSpace(string(buffer[:n])), "{")
+}
+
+func writeOutput(path string, write func(io.Writer) error) error {
+	if path == "" {
+		return write(os.Stdout)
+	}
+
+	file, err := os.Create(path)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+	return write(file)
 }
 
 func visualNodeTerms(config yoloe.Config, optionValue string) ([]string, error) {

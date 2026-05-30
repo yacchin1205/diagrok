@@ -7,20 +7,20 @@ import (
 
 	"diagrok/internal/detector/ocr"
 	"diagrok/internal/detector/yoloe"
-	"diagrok/internal/interpreter/openai"
+	"diagrok/internal/openaiapi"
 
 	"gopkg.in/yaml.v3"
 )
 
 type Config struct {
-	OpenAI openai.Config `yaml:"openai"`
-	OCR    ocr.Config    `yaml:"ocr"`
-	YOLOE  yoloe.Config  `yaml:"yoloe"`
+	OpenAI openaiapi.Config `yaml:"openai"`
+	OCR    ocr.Config       `yaml:"ocr"`
+	YOLOE  yoloe.Config     `yaml:"yoloe"`
 }
 
 func Load() (Config, error) {
 	cfg := Config{
-		OpenAI: openai.DefaultConfig(),
+		OpenAI: openaiapi.DefaultConfig(),
 		OCR:    ocr.DefaultConfig(),
 		YOLOE:  yoloe.DefaultConfig(),
 	}

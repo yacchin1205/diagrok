@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"diagrok/internal/detector/yoloe"
@@ -15,8 +17,8 @@ func TestParseArgsAcceptsImageBeforePrompt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if options.image != "board.jpg" {
-		t.Fatalf("image = %q", options.image)
+	if options.input != "board.jpg" {
+		t.Fatalf("input = %q", options.input)
 	}
 	if options.prompt != "@prompt.md" {
 		t.Fatalf("prompt = %q", options.prompt)
@@ -48,6 +50,54 @@ func TestParseArgsRejectsMultipleVisualNodes(t *testing.T) {
 
 func TestParseArgsRejectsMultipleYOLOEConfidences(t *testing.T) {
 	_, err := parseArgs([]string{"board.jpg", "--prompt", "a", yoloe.ConfidenceOption, "0.1", yoloe.ConfidenceOption, "0.2"})
+	if err == nil {
+		t.Fatal("expected error")
+	}
+}
+
+func TestReadInterpretationInputDetectsJSON(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "interpretation.json")
+	err := os.WriteFile(path, []byte(`{"nodes":[],"structure":[],"flow":[],"notes":[]}`), 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	value, ok, err := readInterpretationInput(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !ok {
+		t.Fatal("expected interpretation JSON")
+	}
+	if len(value.Nodes) != 0 {
+		t.Fatalf("nodes = %#v, want empty", value.Nodes)
+	}
+}
+
+func TestReadInterpretationInputIgnoresNonJSON(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "board.jpg")
+	err := os.WriteFile(path, []byte("not json"), 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, ok, err := readInterpretationInput(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ok {
+		t.Fatal("did not expect interpretation JSON")
+	}
+}
+
+func TestRenderInputRejectsYOLOEOptions(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "interpretation.json")
+	err := os.WriteFile(path, []byte(`{"nodes":[],"structure":[],"flow":[],"notes":[]}`), 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = run(context.Background(), []string{path, "--prompt", "render", yoloe.VisualNodesOption, "person icon"})
 	if err == nil {
 		t.Fatal("expected error")
 	}
