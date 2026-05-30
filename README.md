@@ -85,6 +85,12 @@ diagrok interpretation.json --prompt "Render this as a compact ASCII diagram for
 diagrok interpretation.json --prompt @render-ascii.md -o diagram.txt
 ```
 
+If the output path ends with `.pptx`, diagrok asks the renderer to create PowerPoint drawing commands, validates and retries command generation when needed, and writes a PowerPoint file deterministically:
+
+```sh
+diagrok interpretation.json --prompt @render-slides.md -o diagram.pptx
+```
+
 YOLOE runs when `yoloe.visual_nodes` is configured. `--yoloe:visual-nodes` overrides the configured terms for a single run, and accepts comma-separated or newline-separated terms:
 
 ```sh

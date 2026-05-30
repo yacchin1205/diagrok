@@ -19,6 +19,8 @@ import (
 	"diagrok/internal/prompt"
 	"diagrok/internal/renderer"
 	rendereropenai "diagrok/internal/renderer/openai"
+	"diagrok/internal/renderer/pptx"
+	pptxopenai "diagrok/internal/renderer/pptx/openai"
 )
 
 const usage = "usage: diagrok <image|interpretation.json> --prompt <text|@file> [" + yoloe.VisualNodesOption + " <text|@file>] [" + yoloe.ConfidenceOption + " <number>] [-o <file>]"
@@ -59,11 +61,22 @@ func run(ctx context.Context, args []string) error {
 		if options.visualNodes != "" || options.yoloeConfidence != "" {
 			return fmt.Errorf("%s and %s are only valid for image input", yoloe.VisualNodesOption, yoloe.ConfidenceOption)
 		}
-		textRenderer := rendereropenai.NewClient(os.Getenv("OPENAI_API_KEY"), cfg.OpenAI)
-		text, err := textRenderer.RenderText(ctx, renderer.Input{
+		openAIRenderer := rendereropenai.NewClient(os.Getenv("OPENAI_API_KEY"), cfg.OpenAI)
+		renderInput := renderer.Input{
 			Interpretation: value,
 			Prompt:         userPrompt,
-		})
+		}
+		if filepath.Ext(options.output) == ".pptx" {
+			pptxRenderer := pptxopenai.NewClient(os.Getenv("OPENAI_API_KEY"), cfg.OpenAI)
+			drawing, err := pptxRenderer.Render(ctx, renderInput)
+			if err != nil {
+				return err
+			}
+			return writeOutput(options.output, func(writer io.Writer) error {
+				return pptx.Write(writer, drawing)
+			})
+		}
+		text, err := openAIRenderer.RenderText(ctx, renderInput)
 		if err != nil {
 			return err
 		}
