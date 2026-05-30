@@ -10,6 +10,7 @@ type Input struct {
 	ImagePath string
 	Prompt    string
 	Nodes     []interpretation.Node
+	Feedback  []string
 }
 
 type StructuredInterpreter interface {

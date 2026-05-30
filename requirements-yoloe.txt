@@ -1,0 +1,2 @@
+ultralytics==8.4.56
+clip @ git+https://github.com/ultralytics/CLIP.git@81ff68ed7ffcac3b40484c914f104f816757308d

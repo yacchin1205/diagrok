@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 
 	"diagrok/internal/detector/ocr"
+	"diagrok/internal/detector/yoloe"
 	"diagrok/internal/interpreter/openai"
 
 	"gopkg.in/yaml.v3"
@@ -14,12 +15,14 @@ import (
 type Config struct {
 	OpenAI openai.Config `yaml:"openai"`
 	OCR    ocr.Config    `yaml:"ocr"`
+	YOLOE  yoloe.Config  `yaml:"yoloe"`
 }
 
 func Load() (Config, error) {
 	cfg := Config{
 		OpenAI: openai.DefaultConfig(),
 		OCR:    ocr.DefaultConfig(),
+		YOLOE:  yoloe.DefaultConfig(),
 	}
 
 	home, err := os.UserHomeDir()
@@ -43,6 +46,9 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 	if err := cfg.OCR.Validate(); err != nil {
+		return Config{}, err
+	}
+	if err := cfg.YOLOE.Validate(); err != nil {
 		return Config{}, err
 	}
 	return cfg, nil

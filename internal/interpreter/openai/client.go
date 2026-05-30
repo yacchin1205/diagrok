@@ -67,6 +67,10 @@ func (c Client) Interpret(ctx context.Context, input interpreter.Input) (interpr
 	if err != nil {
 		return interpretation.Interpretation{}, err
 	}
+	message := fmt.Sprintf("Prompt:\n%s\n\nDetected nodes:\n%s", input.Prompt, nodesJSON)
+	if len(input.Feedback) > 0 {
+		message += "\n\nValidation feedback from previous attempts:\n" + strings.Join(input.Feedback, "\n")
+	}
 
 	body := responseRequest{
 		Model:        c.model,
@@ -77,7 +81,7 @@ func (c Client) Interpret(ctx context.Context, input interpreter.Input) (interpr
 				Content: []inputContent{
 					{
 						Type: "input_text",
-						Text: fmt.Sprintf("Prompt:\n%s\n\nDetected nodes:\n%s", input.Prompt, nodesJSON),
+						Text: message,
 					},
 					{
 						Type:     "input_image",
@@ -190,6 +194,7 @@ const instructions = `You convert diagram images into a compact structured inter
 Return only JSON matching the requested schema.
 Use detected nodes as evidence, but interpret the diagram as spatialized meaning. OCR-detected nodes may provide text, while visual detectors may provide unlabeled entities such as icons or shapes.
 Use nodes for elements, structure for parent-child organization, flow for directed relations, and notes for concise uncertainty or interpretation notes.
+Every structure parent and child, and every flow from and to, must reference an id in nodes. Do not invent container ids such as "diagram"; create an explicit node first if the container is meaningful.
 Keep semantics under semantics.kind and observed visual form under appearance.`
 
 func interpretationFormat() map[string]any {
@@ -204,7 +209,7 @@ func interpretationFormat() map[string]any {
 	appearanceSchema := map[string]any{
 		"type":                 "object",
 		"additionalProperties": false,
-		"required":             []string{"bounds", "shape", "line", "arrow", "orientation"},
+		"required":             []string{"bounds", "shape", "line", "arrow", "orientation", "confidence"},
 		"properties": map[string]any{
 			"bounds": map[string]any{
 				"type":                 []string{"object", "null"},
@@ -221,6 +226,7 @@ func interpretationFormat() map[string]any {
 			"line":        map[string]any{"type": []string{"string", "null"}},
 			"arrow":       map[string]any{"type": []string{"string", "null"}},
 			"orientation": map[string]any{"type": []string{"string", "null"}},
+			"confidence":  map[string]any{"type": []string{"number", "null"}},
 		},
 	}
 

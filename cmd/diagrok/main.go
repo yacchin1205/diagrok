@@ -10,10 +10,16 @@ import (
 
 	"diagrok/internal/config"
 	"diagrok/internal/detector/ocr"
+	"diagrok/internal/detector/yoloe"
+	"diagrok/internal/interpretation"
 	"diagrok/internal/interpreter"
 	"diagrok/internal/interpreter/openai"
 	"diagrok/internal/prompt"
 )
+
+const usage = "usage: diagrok <image> --prompt <text|@file> [" + yoloe.VisualNodesOption + " <text|@file>] [" + yoloe.ConfidenceOption + " <number>] [-o <json>]"
+
+const maxInterpretationAttempts = 3
 
 func main() {
 	if err := run(context.Background(), os.Args[1:]); err != nil {
@@ -40,6 +46,17 @@ func run(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
+	visualNodeTerms, err := visualNodeTerms(cfg.YOLOE, options.visualNodes)
+	if err != nil {
+		return err
+	}
+	yoloeConfidence, err := yoloeConfidence(cfg.YOLOE, options.yoloeConfidence)
+	if err != nil {
+		return err
+	}
+	if options.yoloeConfidence != "" && len(visualNodeTerms) == 0 {
+		return fmt.Errorf("%s requires %s", yoloe.ConfidenceOption, yoloe.VisualNodesOption)
+	}
 
 	imagePath := options.image
 	ocrDetector := ocr.New(cfg.OCR)
@@ -47,17 +64,23 @@ func run(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
+	if len(visualNodeTerms) > 0 {
+		fmt.Fprintf(os.Stderr, "using YOLOE detector: %d visual node terms, confidence=%g\n", len(visualNodeTerms), yoloeConfidence)
+		yoloeDetector := yoloe.New(cfg.YOLOE, visualNodeTerms, yoloeConfidence)
+		yoloeNodes, err := yoloeDetector.Detect(ctx, imagePath)
+		if err != nil {
+			return err
+		}
+		nodes = append(nodes, yoloeNodes...)
+	}
 
 	structuredInterpreter := openai.NewClient(os.Getenv("OPENAI_API_KEY"), cfg.OpenAI)
-	interpretation, err := structuredInterpreter.Interpret(ctx, interpreter.Input{
+	interpretation, err := interpretWithValidation(ctx, structuredInterpreter, interpreter.Input{
 		ImagePath: imagePath,
 		Prompt:    userPrompt,
 		Nodes:     nodes,
-	})
+	}, maxInterpretationAttempts)
 	if err != nil {
-		return err
-	}
-	if err := interpretation.Validate(); err != nil {
 		return err
 	}
 
@@ -78,10 +101,32 @@ func run(ctx context.Context, args []string) error {
 	return encoder.Encode(interpretation)
 }
 
+func interpretWithValidation(ctx context.Context, structuredInterpreter interpreter.StructuredInterpreter, input interpreter.Input, maxAttempts int) (interpretation.Interpretation, error) {
+	var lastErr error
+	for attempt := 1; attempt <= maxAttempts; attempt++ {
+		result, err := structuredInterpreter.Interpret(ctx, input)
+		if err != nil {
+			return interpretation.Interpretation{}, err
+		}
+		if err := result.Validate(); err == nil {
+			return result, nil
+		} else {
+			lastErr = err
+			if attempt < maxAttempts {
+				fmt.Fprintf(os.Stderr, "interpretation attempt %d/%d failed validation: %v\n", attempt, maxAttempts, err)
+				input.Feedback = append(input.Feedback, fmt.Sprintf("- Attempt %d returned an invalid interpretation: %v. Revise the interpretation so every structure parent/child and flow endpoint references an existing node id.", attempt, err))
+			}
+		}
+	}
+	return interpretation.Interpretation{}, fmt.Errorf("interpretation failed validation after %d attempts: %w", maxAttempts, lastErr)
+}
+
 type options struct {
-	image  string
-	prompt string
-	output string
+	image           string
+	prompt          string
+	visualNodes     string
+	yoloeConfidence string
+	output          string
 }
 
 func parseArgs(args []string) (options, error) {
@@ -103,6 +148,34 @@ func parseArgs(args []string) (options, error) {
 				return options{}, errors.New("--prompt can only be specified once")
 			}
 			result.prompt = strings.TrimPrefix(arg, "--prompt=")
+		case arg == yoloe.VisualNodesOption:
+			i++
+			if i >= len(args) {
+				return options{}, fmt.Errorf("%s requires a value", yoloe.VisualNodesOption)
+			}
+			if result.visualNodes != "" {
+				return options{}, fmt.Errorf("%s can only be specified once", yoloe.VisualNodesOption)
+			}
+			result.visualNodes = args[i]
+		case strings.HasPrefix(arg, yoloe.VisualNodesOption+"="):
+			if result.visualNodes != "" {
+				return options{}, fmt.Errorf("%s can only be specified once", yoloe.VisualNodesOption)
+			}
+			result.visualNodes = strings.TrimPrefix(arg, yoloe.VisualNodesOption+"=")
+		case arg == yoloe.ConfidenceOption:
+			i++
+			if i >= len(args) {
+				return options{}, fmt.Errorf("%s requires a value", yoloe.ConfidenceOption)
+			}
+			if result.yoloeConfidence != "" {
+				return options{}, fmt.Errorf("%s can only be specified once", yoloe.ConfidenceOption)
+			}
+			result.yoloeConfidence = args[i]
+		case strings.HasPrefix(arg, yoloe.ConfidenceOption+"="):
+			if result.yoloeConfidence != "" {
+				return options{}, fmt.Errorf("%s can only be specified once", yoloe.ConfidenceOption)
+			}
+			result.yoloeConfidence = strings.TrimPrefix(arg, yoloe.ConfidenceOption+"=")
 		case arg == "-o":
 			i++
 			if i >= len(args) {
@@ -115,13 +188,33 @@ func parseArgs(args []string) (options, error) {
 			return options{}, fmt.Errorf("unknown option %q", arg)
 		default:
 			if result.image != "" {
-				return options{}, errors.New("usage: diagrok <image> --prompt <text|@file> [-o <json>]")
+				return options{}, errors.New(usage)
 			}
 			result.image = arg
 		}
 	}
 	if result.image == "" {
-		return options{}, errors.New("usage: diagrok <image> --prompt <text|@file> [-o <json>]")
+		return options{}, errors.New(usage)
 	}
 	return result, nil
+}
+
+func visualNodeTerms(config yoloe.Config, optionValue string) ([]string, error) {
+	if optionValue == "" {
+		return config.VisualNodes, nil
+	}
+
+	text, err := prompt.Read(optionValue)
+	if err != nil {
+		return nil, err
+	}
+
+	return yoloe.ParseTerms(text)
+}
+
+func yoloeConfidence(config yoloe.Config, optionValue string) (float64, error) {
+	if optionValue == "" {
+		return config.Confidence, nil
+	}
+	return yoloe.ParseConfidence(optionValue)
 }

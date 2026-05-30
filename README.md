@@ -20,6 +20,14 @@ For diagrams that contain Japanese text, install Japanese language data as well:
 brew install tesseract-lang
 ```
 
+The optional YOLOE visual node detector needs a Python environment:
+
+```sh
+pyenv local 3.12.8
+python -m venv .venv
+.venv/bin/pip install -r requirements-yoloe.txt
+```
+
 diagrok reads non-secret defaults from `~/.diagrok/config.yaml`:
 
 ```yaml
@@ -30,6 +38,17 @@ ocr:
   languages:
     - jpn
     - eng
+yoloe:
+  python: .venv/bin/python
+  model: yoloe-11s-seg.pt
+  confidence: 0.05
+  visual_nodes:
+    - person icon
+    - robot icon
+    - AI robot icon
+    - database cylinder
+    - arrow
+    - note box
 ```
 
 API keys should be provided through environment variables:
@@ -49,7 +68,7 @@ diagrok board.jpg --prompt @prompts/presentation.md -o interpretation.json
 The CLI is intentionally small:
 
 ```sh
-diagrok <image> --prompt <text|@file> [-o <json>]
+diagrok <image> --prompt <text|@file> [--yoloe:visual-nodes <text|@file>] [--yoloe:confidence <number>] [-o <json>]
 ```
 
 `--prompt` accepts either inline text or `@file` syntax:
@@ -57,6 +76,14 @@ diagrok <image> --prompt <text|@file> [-o <json>]
 ```sh
 diagrok board.jpg --prompt "Treat this as a system architecture diagram."
 diagrok board.jpg --prompt @prompt.md
+```
+
+YOLOE runs when `yoloe.visual_nodes` is configured. `--yoloe:visual-nodes` overrides the configured terms for a single run, and accepts comma-separated or newline-separated terms:
+
+```sh
+diagrok board.jpg --prompt @prompt.md --yoloe:visual-nodes "person icon, robot icon, arrow"
+diagrok board.jpg --prompt @prompt.md --yoloe:visual-nodes @visual-nodes.txt
+diagrok board.jpg --prompt @prompt.md --yoloe:visual-nodes @visual-nodes.txt --yoloe:confidence 0.05
 ```
 
 If `-o` is omitted, the interpretation is written to stdout. Logs and errors are written to stderr.
